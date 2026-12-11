@@ -981,30 +981,116 @@
     ytClose.addEventListener("click", () => ytManager.hide());
   }
 
+  /* ═══════════════════════════════════════════
+     PRELOAD + LOADING SCREEN
+  ═══════════════════════════════════════════ */
+
+  const FAILSAFE_MS    = 30000; // leave the loading screen after this long, whatever happens
+  const AUDIO_GRACE_MS = 8000;  // once every image is in, wait at most this long for audio
+                                // (some phone browsers won't preload audio until a tap)
+  const LEAVE_DELAY_MS = 260;   // brief pause on the full bar before fading out
+
+  // Keep references to every loader so the browser can't discard in-flight downloads
+  const preloadRefs = [];
+
   /**
-   * Preload every song's images and audio in the background so the first
-   * click on any song button feels identical to subsequent clicks.
-   * Failures are logged but never block gameplay — each asset preloads
-   * independently and the game works fine even if one is missing.
+   * Drives the #loadingScreen markup. Safe to call if the markup is missing —
+   * it just does nothing, and the game works exactly as before.
+   */
+  function createLoadingUI() {
+    const screen = document.getElementById("loadingScreen");
+    if (!screen) return { progress() {}, complete() {} };
+
+    const fillEl = screen.querySelector(".loading-fill");
+    const scene  = document.querySelector(".scene");
+    if (scene) scene.inert = true;          // no tabbing / clicking into the game while loading
+    let shown = 0;                          // 0 to 1
+
+    function setFill(fraction) {
+      shown = Math.max(shown, Math.min(1, fraction)); // never goes backwards
+      if (fillEl) fillEl.style.width = (shown * 100) + "%";
+    }
+
+    return {
+      progress(fraction) {
+        setFill(fraction);
+      },
+      complete() {
+        setFill(1);
+        setTimeout(() => {
+          if (scene) scene.inert = false;
+          screen.setAttribute("aria-busy", "false");
+          screen.classList.add("is-done");
+          setTimeout(() => screen.remove(), 500);
+        }, LEAVE_DELAY_MS);
+      },
+    };
+  }
+
+  /**
+   * Preload every song's images and audio so the first click on any song
+   * feels identical to subsequent clicks, and report progress to the loading
+   * screen. A failed or missing file counts as "finished" (and logs a warning)
+   * so one bad asset can never trap the player on the loading screen.
    */
   function preloadAllAssets() {
+    const ui = createLoadingUI();
+
+    // 1. List everything that needs to load
+    const assets = [];
     SONGS.forEach((song) => {
       const id = song.id;
+      [idleSrc(id), pressSrc(id), activeSrc(id), vinylSrc(id)].forEach((src) =>
+        assets.push({ kind: "image", src })
+      );
+      for (let n = 1; n <= 4; n++) assets.push({ kind: "audio", src: audioSrc(id, n) });
+    });
 
-      // ── Images: idle, press, active, vinyl artwork ──
-      [idleSrc(id), pressSrc(id), activeSrc(id), vinylSrc(id)].forEach((src) => {
+    const total      = assets.length;
+    const imageTotal = assets.filter((a) => a.kind === "image").length;
+    let settled = 0, imageSettled = 0;
+    let finished = false;
+    let graceTimer = null;
+
+    const failsafeTimer = setTimeout(finish, FAILSAFE_MS);
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(failsafeTimer);
+      clearTimeout(graceTimer);
+      ui.complete();
+    }
+
+    // 2. Start loading, counting each asset exactly once when it settles
+    assets.forEach(({ kind, src }) => {
+      let done = false;
+      const settle = () => {
+        if (done) return;
+        done = true;
+        settled++;
+        if (kind === "image") imageSettled++;
+        ui.progress(settled / total);
+
+        if (settled >= total) finish();
+        else if (imageSettled >= imageTotal && !graceTimer) {
+          graceTimer = setTimeout(finish, AUDIO_GRACE_MS);
+        }
+      };
+
+      if (kind === "image") {
         const img = new Image();
-        img.onerror = () => console.warn(`[preload] Failed to load image: ${src}`);
+        img.onload  = settle;
+        img.onerror = () => { console.warn(`[preload] Failed to load image: ${src}`); settle(); };
         img.src = src;
-      });
-
-      // ── Audio: sound_1 through sound_4 ──
-      for (let n = 1; n <= 4; n++) {
-        const src = audioSrc(id, n);
+        preloadRefs.push(img);
+      } else {
         const audio = new Audio();
         audio.preload = "auto";
-        audio.onerror = () => console.warn(`[preload] Failed to load audio: ${src}`);
+        audio.addEventListener("canplaythrough", settle, { once: true });
+        audio.addEventListener("error", () => { console.warn(`[preload] Failed to load audio: ${src}`); settle(); }, { once: true });
         audio.src = src;
+        preloadRefs.push(audio);
       }
     });
   }

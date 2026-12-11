@@ -1069,3 +1069,104 @@ body {
     margin-top: 0;
   }
 }
+
+/* ═════════════════════════════════════════════════════════════════
+   LOADING SCREEN
+   Self-contained: only styles the #loadingScreen block in index.html.
+   The card artwork sits on a CSS recreation of the 44.7% black backdrop
+   from the original design, so the real page shows through behind it.
+   Bar / vinyl positions are percentages of the card image (847 × 370),
+   so everything stays aligned at every screen size.
+════════════════════════════════════════════════════════════════════ */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.447);
+  opacity: 1;
+  transition: opacity 280ms ease, visibility 0s linear 280ms;
+}
+
+.loading-screen.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loading-card {
+  position: relative;
+  width: min(92vw, clamp(320px, 38vw, 600px));   /* card size: raise the 600px to make it bigger, lower it for smaller */
+  aspect-ratio: 847 / 370;
+}
+
+.loading-card__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* The darker-beige track drawn in the artwork */
+.loading-bar {
+  position: absolute;
+  left: 4.13%;
+  top: 45.95%;
+  width: 68.83%;
+  height: 22.43%;
+}
+
+/* The line sits centred inside the track.
+   Thickness = 100% minus top/bottom (36% each -> 28% of the track).
+   Make the line thicker or thinner by lowering or raising those two numbers. */
+.loading-line {
+  position: absolute;
+  left: 2.4%;
+  right: 2.4%;
+  top: 36%;
+  bottom: 36%;
+}
+
+/* The growing line: JS sets its width from 0% to 100% as assets load */
+.loading-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: #554B38;
+  transition: width 220ms ease-out;
+}
+
+/* Vinyl in the empty space to the right of the bar */
+.loading-vinyl {
+  position: absolute;
+  left: 85.6%;
+  top: 57.2%;
+  width: 13%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(1.5px 2px 0 rgba(37, 44, 108, 0.25));
+}
+
+.loading-vinyl img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  animation: loadingSpin 1.8s linear infinite;
+}
+
+@keyframes loadingSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-vinyl img { animation: none; }
+  .loading-fill      { transition: none; }
+  .loading-screen    { transition: none; }
+}

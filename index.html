@@ -11,9 +11,29 @@
 </head>
 <body>
 
+  <!-- ── Loading screen ─────────────────────────────────────────────
+       Shown until every song asset has loaded; script.js fills the bar
+       and fades it out. To remove the feature, delete this block, the
+       "LOADING SCREEN" section at the end of styles.css, and the loading
+       code inside preloadAllAssets() in script.js.                      -->
+  <div class="loading-screen" id="loadingScreen" role="status" aria-live="polite" aria-busy="true" aria-label="Loading My Favourite Songs">
+    <div class="loading-card">
+      <img class="loading-card__art" src="assets/loading/loading-card.png" width="847" height="370" alt="" draggable="false" />
+      <div class="loading-bar" aria-hidden="true">
+        <div class="loading-line"><div class="loading-fill"></div></div>
+      </div>
+      <div class="loading-vinyl" aria-hidden="true">
+        <img src="assets/loading/loading-vinyl.png" width="180" height="180" alt="" draggable="false" />
+      </div>
+    </div>
+  </div>
+  <noscript><style>.loading-screen { display: none; }</style></noscript>
+  <!-- Safety net, independent of script.js: never leave a visitor stuck on the loading screen -->
+  <script>setTimeout(function () { var s = document.getElementById("loadingScreen"); if (s) s.classList.add("is-done"); }, 45000);</script>
+
   <div class="scene">
     <!-- Home navigation -->
-    <a class="home-link" href="https://google.com" aria-label="Home">
+    <a class="home-link" href="https://thisisavi.framer.website/" aria-label="Home">
       <svg class="home-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <path d="M3 9.5L10 3l7 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M5 8.5V16a.5.5 0 0 0 .5.5H8.5V13h3v3.5h3a.5.5 0 0 0 .5-.5V8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
